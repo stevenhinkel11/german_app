@@ -18,22 +18,35 @@ interface FlashcardProgress {
 
 interface FlashcardAppProps {
   deckId: string;
+  googleSheetUrl?: string;
+  sheetTab?: string;
+  deckName?: string;
+  isArticlesMode?: boolean;
 }
 
-const FlashcardApp: React.FC<FlashcardAppProps> = ({ deckId }) => {
+const FlashcardApp: React.FC<FlashcardAppProps> = ({ 
+  deckId, 
+  googleSheetUrl: initialGoogleSheetUrl,
+  sheetTab,
+  deckName: initialDeckName,
+  isArticlesMode = false
+}) => {
   const [flashcards, setFlashcards] = useState<Flashcard[]>([]);
   const [currentIndex, setCurrentIndex] = useState(0);
   const [showAnswer, setShowAnswer] = useState(false);
   const [dailySet, setDailySet] = useState<Flashcard[]>([]);
   const [cardsPerDay, setCardsPerDay] = useState(20);
   const [isLoading, setIsLoading] = useState(false);
-  const [googleSheetUrl, setGoogleSheetUrl] = useState('https://docs.google.com/spreadsheets/d/e/2PACX-1vRa3k9eFOlMbkJEE4SZqhFvaqtbAzR3-ecP8tBrvXJINQmr4XfWYkzZkBGvbMINOpjCi7JqU75NRNrA/pubhtml');
+  const [googleSheetUrl, setGoogleSheetUrl] = useState(
+    initialGoogleSheetUrl || 'https://docs.google.com/spreadsheets/d/e/2PACX-1vRa3k9eFOlMbkJEE4SZqhFvaqtbAzR3-ecP8tBrvXJINQmr4XfWYkzZkBGvbMINOpjCi7JqU75NRNrA/pubhtml'
+  );
   const [progress, setProgress] = useState<Map<string, FlashcardProgress>>(new Map());
   const [studyDirection, setStudyDirection] = useState<'german-to-english' | 'english-to-german'>('german-to-english');
   const [showImportOptions, setShowImportOptions] = useState(false);
   const [pasteText, setPasteText] = useState('');
   const [showNewSetConfirmation, setShowNewSetConfirmation] = useState(false);
-  const [deckName, setDeckName] = useState<string>(deckId.replace('deck-', 'Deck '));
+  const [deckName, setDeckName] = useState<string>(initialDeckName || deckId.replace('deck-', 'Deck '));
+  const [showArticle, setShowArticle] = useState(false);
 
 
 
@@ -82,11 +95,11 @@ const FlashcardApp: React.FC<FlashcardAppProps> = ({ deckId }) => {
       const cards = JSON.parse(savedFlashcards);
       setFlashcards(cards);
       generateDailySet(cards);
-    } else {
-      // Auto-load your Google Sheets deck on first visit
+    } else if (initialGoogleSheetUrl) {
+      // Auto-load your Google Sheets deck on first visit if URL is provided
       loadFromGoogleSheets();
     }
-  }, [deckId]);
+  }, [deckId, initialGoogleSheetUrl]);
 
   // Fisher-Yates shuffle algorithm for proper randomization
   const shuffleArray = <T,>(array: T[]): T[] => {
@@ -254,6 +267,19 @@ const FlashcardApp: React.FC<FlashcardAppProps> = ({ deckId }) => {
     return cards;
   };
 
+  // Map of tab names to their GIDs (sheet IDs within the spreadsheet)
+  const getTabGid = (tabName: string): string | null => {
+    const gidMap: Record<string, string> = {
+      'Nouns': '730787231',
+      'Verbs': '1651249688', 
+      'Adjectives': '1018361842',
+      'Adverbs': '0',
+      'Articles': '1060626799',
+      'Plural Nouns': '1220677916',
+    };
+    return gidMap[tabName] || null;
+  };
+
   const loadFromGoogleSheets = async () => {
     if (!googleSheetUrl) return;
 
@@ -261,21 +287,32 @@ const FlashcardApp: React.FC<FlashcardAppProps> = ({ deckId }) => {
     try {
       // Convert Google Sheets URL to CSV export URL
       let csvUrl = googleSheetUrl;
+      const sheetIdMatch = googleSheetUrl.match(/\/spreadsheets\/d\/e\/([^\/]+)\//);
       
-      // Handle different Google Sheets URL formats
-      if (googleSheetUrl.includes('/edit#gid=')) {
-        csvUrl = googleSheetUrl.replace('/edit#gid=', '/export?format=csv&gid=');
-      } else if (googleSheetUrl.includes('/pubhtml')) {
-        // Extract sheet ID from pubhtml URL
-        const sheetIdMatch = googleSheetUrl.match(/\/spreadsheets\/d\/e\/([^\/]+)\//);
-        if (sheetIdMatch) {
-          csvUrl = `https://docs.google.com/spreadsheets/d/e/${sheetIdMatch[1]}/pub?output=csv`;
+      if (!sheetIdMatch) {
+        throw new Error('Invalid Google Sheets URL format');
+      }
+      
+      const sheetId = sheetIdMatch[1];
+      
+      // If a specific tab is requested, try to get its GID
+      if (sheetTab) {
+        const tabGid = getTabGid(sheetTab);
+        if (tabGid !== null) {
+          csvUrl = `https://docs.google.com/spreadsheets/d/e/${sheetId}/pub?output=csv&gid=${tabGid}`;
+        } else {
+          // Fallback: try to load all tabs and find the one matching the name
+          // For now, we'll try common GIDs (0-10)
+          csvUrl = `https://docs.google.com/spreadsheets/d/e/${sheetId}/pub?output=csv&gid=0`;
         }
-      } else if (googleSheetUrl.includes('/spreadsheets/d/')) {
-        // Handle regular sheet URLs
-        const sheetIdMatch = googleSheetUrl.match(/\/spreadsheets\/d\/([^\/]+)/);
-        if (sheetIdMatch) {
-          csvUrl = `https://docs.google.com/spreadsheets/d/${sheetIdMatch[1]}/export?format=csv`;
+      } else {
+        // No specific tab requested, load first tab
+        if (googleSheetUrl.includes('/edit#gid=')) {
+          csvUrl = googleSheetUrl.replace('/edit#gid=', '/export?format=csv&gid=');
+        } else if (googleSheetUrl.includes('/pubhtml')) {
+          csvUrl = `https://docs.google.com/spreadsheets/d/e/${sheetId}/pub?output=csv`;
+        } else if (googleSheetUrl.includes('/spreadsheets/d/')) {
+          csvUrl = `https://docs.google.com/spreadsheets/d/${sheetId}/export?format=csv`;
         }
       }
       
@@ -292,32 +329,54 @@ const FlashcardApp: React.FC<FlashcardAppProps> = ({ deckId }) => {
         const values = lines[i].split(',').map(val => val.replace(/^"|"$/g, '').trim());
         
         if (values.length >= 2 && values[0] && values[1]) {
-          // Skip the row number column if it exists
-          const germanCol = values[0].match(/^\d+$/) ? 1 : 0;
-          const englishCol = germanCol + 1;
+          // For Articles mode, the format might be: Noun, Article (der/die/das)
+          // For other modes: German, English
+          let germanCol = 0;
+          let englishCol = 1;
           
-          if (values[germanCol] && values[englishCol]) {
-            cards.push({
-              id: i.toString(),
-              german: values[germanCol].trim(),
-              english: values[englishCol].trim(),
-              category: values[englishCol + 1]?.trim() || 'vocabulary',
-              difficulty: parseInt(values[englishCol + 2]) || 2
-            });
+          // Skip the row number column if it exists
+          if (values[0].match(/^\d+$/)) {
+            germanCol = 1;
+            englishCol = 2;
+          }
+          
+          if (isArticlesMode) {
+            // Articles mode: first column is noun, second is article
+            if (values[germanCol] && values[englishCol]) {
+              cards.push({
+                id: i.toString(),
+                german: values[germanCol].trim(),
+                english: values[englishCol].trim(), // Store article in english field
+                category: 'articles',
+                difficulty: 2
+              });
+            }
+          } else {
+            // Normal mode: German, English
+            if (values[germanCol] && values[englishCol]) {
+              cards.push({
+                id: i.toString(),
+                german: values[germanCol].trim(),
+                english: values[englishCol].trim(),
+                category: values[englishCol + 1]?.trim() || 'vocabulary',
+                difficulty: parseInt(values[englishCol + 2]) || 2
+              });
+            }
           }
         }
       }
       
              console.log(`Loaded ${cards.length} cards from Google Sheets`);
        
-       // Try to extract deck name from first card's category or use default
-       let extractedName = deckId.replace('deck-', 'Deck ');
-       if (cards.length > 0 && cards[0].category && cards[0].category !== 'vocabulary') {
-         // Use category as deck name if it's meaningful
-         extractedName = cards[0].category.charAt(0).toUpperCase() + cards[0].category.slice(1);
+       // Use provided deck name or extract from category
+       if (!initialDeckName) {
+         let extractedName = deckId.replace('deck-', 'Deck ');
+         if (cards.length > 0 && cards[0].category && cards[0].category !== 'vocabulary') {
+           extractedName = cards[0].category.charAt(0).toUpperCase() + cards[0].category.slice(1);
+         }
+         setDeckName(extractedName);
+         localStorage.setItem(`deck-name-${deckId}`, extractedName);
        }
-       setDeckName(extractedName);
-       localStorage.setItem(`deck-name-${deckId}`, extractedName);
        
        // Clear any existing daily set to force regeneration with new words
        const today = new Date().toDateString();
@@ -393,10 +452,16 @@ const FlashcardApp: React.FC<FlashcardAppProps> = ({ deckId }) => {
   };
 
   const getQuestionText = (card: Flashcard) => {
+    if (isArticlesMode) {
+      return card.german; // Always show the noun
+    }
     return studyDirection === 'german-to-english' ? card.german : card.english;
   };
 
   const getAnswerText = (card: Flashcard) => {
+    if (isArticlesMode) {
+      return card.english; // Article is stored in english field
+    }
     return studyDirection === 'german-to-english' ? card.english : card.german;
   };
 
@@ -409,9 +474,11 @@ const FlashcardApp: React.FC<FlashcardAppProps> = ({ deckId }) => {
       <div className="card p-6">
         <h2 className="text-xl font-semibold mb-4 flex items-center gap-2">
           {deckName} - Flashcard Settings
-          <span className="text-sm px-2 py-1 rounded-full bg-blue-100 text-blue-700">
-            {studyDirection === 'german-to-english' ? '🇩🇪 → 🇺🇸' : '🇺🇸 → 🇩🇪'}
-          </span>
+          {!isArticlesMode && (
+            <span className="text-sm px-2 py-1 rounded-full bg-blue-100 text-blue-700">
+              {studyDirection === 'german-to-english' ? '🇩🇪 → 🇺🇸' : '🇺🇸 → 🇩🇪'}
+            </span>
+          )}
         </h2>
         <div className="mb-4">
           <label className="block text-sm font-medium mb-2">Deck Name</label>
@@ -465,12 +532,14 @@ const FlashcardApp: React.FC<FlashcardAppProps> = ({ deckId }) => {
           >
             {isLoading ? 'Loading...' : '🔄 Reload Your Deck'}
           </button>
-          <button
-            onClick={() => setShowImportOptions(!showImportOptions)}
-            className="btn-secondary"
-          >
-            📥 Import New List
-          </button>
+          {!initialGoogleSheetUrl && (
+            <button
+              onClick={() => setShowImportOptions(!showImportOptions)}
+              className="btn-secondary"
+            >
+              📥 Import New List
+            </button>
+          )}
           <button
             onClick={() => {
               // Clear cached daily set and generate new one
@@ -493,8 +562,8 @@ const FlashcardApp: React.FC<FlashcardAppProps> = ({ deckId }) => {
           </button>
         </div>
 
-        {/* Import Options */}
-        {showImportOptions && (
+        {/* Import Options - Only show for custom decks (not pre-configured ones) */}
+        {showImportOptions && !initialGoogleSheetUrl && (
           <div className="mt-6 p-4 border border-gray-200 rounded-lg bg-gray-50">
             <h3 className="font-semibold mb-4">Import New Vocabulary List</h3>
             
@@ -634,9 +703,11 @@ const FlashcardApp: React.FC<FlashcardAppProps> = ({ deckId }) => {
             <span className="text-xs px-2 py-1 rounded-full bg-gray-100 text-gray-600">
               {flashcards.length > 10 ? `${flashcards.length} words from Google Sheets` : 'Sample words'}
             </span>
-            <span className="text-xs px-2 py-1 rounded-full bg-blue-100 text-blue-700">
-              {studyDirection === 'german-to-english' ? '🇩🇪 → 🇺🇸' : '🇺🇸 → 🇩🇪'}
-            </span>
+            {!isArticlesMode && (
+              <span className="text-xs px-2 py-1 rounded-full bg-blue-100 text-blue-700">
+                {studyDirection === 'german-to-english' ? '🇩🇪 → 🇺🇸' : '🇺🇸 → 🇩🇪'}
+              </span>
+            )}
             <span className="text-sm text-gray-600">{currentIndex + 1} / {dailySet.length}</span>
           </div>
         </div>
@@ -652,43 +723,48 @@ const FlashcardApp: React.FC<FlashcardAppProps> = ({ deckId }) => {
       {currentCard && (
         <div className="card p-8">
           <div className="text-center">
-            {/* Study Direction Toggle */}
-            <div className="flex justify-center mb-4">
-              <div className="bg-gray-100 rounded-lg p-1 flex items-center">
-                <button
-                  onClick={toggleStudyDirection}
-                  className={`px-4 py-2 rounded-md text-sm font-medium transition-all duration-200 flex items-center gap-2 ${
-                    studyDirection === 'german-to-english'
-                      ? 'bg-blue-600 text-white'
-                      : 'text-gray-600 hover:text-gray-800'
-                  }`}
-                >
-                  🇩🇪 → 🇺🇸
-                </button>
-                <button
-                  onClick={toggleStudyDirection}
-                  className="p-2 text-gray-400 hover:text-gray-600"
-                >
-                  <ArrowLeftRight size={16} />
-                </button>
-                <button
-                  onClick={toggleStudyDirection}
-                  className={`px-4 py-2 rounded-md text-sm font-medium transition-all duration-200 flex items-center gap-2 ${
-                    studyDirection === 'english-to-german'
-                      ? 'bg-blue-600 text-white'
-                      : 'text-gray-600 hover:text-gray-800'
-                  }`}
-                >
-                  🇺🇸 → 🇩🇪
-                </button>
+            {/* Study Direction Toggle - Hidden for Articles mode */}
+            {!isArticlesMode && (
+              <div className="flex justify-center mb-4">
+                <div className="bg-gray-100 rounded-lg p-1 flex items-center">
+                  <button
+                    onClick={toggleStudyDirection}
+                    className={`px-4 py-2 rounded-md text-sm font-medium transition-all duration-200 flex items-center gap-2 ${
+                      studyDirection === 'german-to-english'
+                        ? 'bg-blue-600 text-white'
+                        : 'text-gray-600 hover:text-gray-800'
+                    }`}
+                  >
+                    🇩🇪 → 🇺🇸
+                  </button>
+                  <button
+                    onClick={toggleStudyDirection}
+                    className="p-2 text-gray-400 hover:text-gray-600"
+                  >
+                    <ArrowLeftRight size={16} />
+                  </button>
+                  <button
+                    onClick={toggleStudyDirection}
+                    className={`px-4 py-2 rounded-md text-sm font-medium transition-all duration-200 flex items-center gap-2 ${
+                      studyDirection === 'english-to-german'
+                        ? 'bg-blue-600 text-white'
+                        : 'text-gray-600 hover:text-gray-800'
+                    }`}
+                  >
+                    🇺🇸 → 🇩🇪
+                  </button>
+                </div>
               </div>
-            </div>
+            )}
 
             <div className="mb-6">
               <div className="text-3xl font-bold text-gray-900 mb-2">
-                {showAnswer ? getAnswerText(currentCard) : getQuestionText(currentCard)}
+                {isArticlesMode 
+                  ? (showArticle ? `${getAnswerText(currentCard)} ${getQuestionText(currentCard)}` : getQuestionText(currentCard))
+                  : (showAnswer ? getAnswerText(currentCard) : getQuestionText(currentCard))
+                }
               </div>
-              {currentCard.category && (
+              {currentCard.category && !isArticlesMode && (
                 <div className="text-sm text-gray-500 uppercase tracking-wide">
                   {currentCard.category}
                 </div>
@@ -696,16 +772,25 @@ const FlashcardApp: React.FC<FlashcardAppProps> = ({ deckId }) => {
             </div>
 
             <button
-              onClick={() => setShowAnswer(!showAnswer)}
+              onClick={() => {
+                if (isArticlesMode) {
+                  setShowArticle(!showArticle);
+                } else {
+                  setShowAnswer(!showAnswer);
+                }
+              }}
               className="btn-primary mb-6"
             >
-              {showAnswer 
-                ? (studyDirection === 'german-to-english' ? 'Show German' : 'Show English')
-                : (studyDirection === 'german-to-english' ? 'Show English' : 'Show German')
+              {isArticlesMode
+                ? (showArticle ? 'Hide Article' : 'Show Article')
+                : (showAnswer 
+                    ? (studyDirection === 'german-to-english' ? 'Show German' : 'Show English')
+                    : (studyDirection === 'german-to-english' ? 'Show English' : 'Show German')
+                  )
               }
             </button>
 
-            {showAnswer && (
+            {(showAnswer || (isArticlesMode && showArticle)) && (
               <div className="flex justify-center gap-4 flex-wrap">
                 <button
                   onClick={() => markCard('got-it')}

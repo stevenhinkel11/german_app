@@ -1,53 +1,23 @@
-import { useState, useEffect } from 'react';
-import { BookOpen, Settings } from 'lucide-react';
+import { useState } from 'react';
+import { BookOpen, Settings, Plus } from 'lucide-react';
 import FlashcardApp from './components/FlashcardApp';
 import SettingsPanel from './components/SettingsPanel';
+import AddYourOwnSheet from './components/AddYourOwnSheet';
 
-type Tab = 'deck-1' | 'deck-2' | 'deck-3' | 'deck-4' | 'settings';
+type Tab = 'steves-words' | 'nouns' | 'verbs' | 'adjectives' | 'adverbs' | 'articles' | 'plural-nouns' | 'add-your-own' | 'settings';
 
 function App() {
-  const [activeTab, setActiveTab] = useState<Tab>('deck-1');
-  const [deckNames, setDeckNames] = useState<Record<string, string>>({
-    'deck-1': 'Deck 1',
-    'deck-2': 'Deck 2',
-    'deck-3': 'Deck 3',
-    'deck-4': 'Deck 4',
-  });
-
-  // Load deck names from localStorage
-  useEffect(() => {
-    const names: Record<string, string> = {};
-    ['deck-1', 'deck-2', 'deck-3', 'deck-4'].forEach((deckId) => {
-      const savedName = localStorage.getItem(`deck-name-${deckId}`);
-      names[deckId] = savedName || deckId.replace('deck-', 'Deck ');
-    });
-    setDeckNames(names);
-
-    // Listen for storage changes to update deck names dynamically
-    const handleStorageChange = () => {
-      const updatedNames: Record<string, string> = {};
-      ['deck-1', 'deck-2', 'deck-3', 'deck-4'].forEach((deckId) => {
-        const savedName = localStorage.getItem(`deck-name-${deckId}`);
-        updatedNames[deckId] = savedName || deckId.replace('deck-', 'Deck ');
-      });
-      setDeckNames(updatedNames);
-    };
-
-    window.addEventListener('storage', handleStorageChange);
-    // Also check periodically for localStorage changes (same window)
-    const interval = setInterval(handleStorageChange, 1000);
-
-    return () => {
-      window.removeEventListener('storage', handleStorageChange);
-      clearInterval(interval);
-    };
-  }, []);
+  const [activeTab, setActiveTab] = useState<Tab>('steves-words');
 
   const tabs = [
-    { id: 'deck-1', label: deckNames['deck-1'], icon: BookOpen },
-    { id: 'deck-2', label: deckNames['deck-2'], icon: BookOpen },
-    { id: 'deck-3', label: deckNames['deck-3'], icon: BookOpen },
-    { id: 'deck-4', label: deckNames['deck-4'], icon: BookOpen },
+    { id: 'steves-words', label: "Steve's Words", icon: BookOpen },
+    { id: 'nouns', label: 'Nouns', icon: BookOpen },
+    { id: 'verbs', label: 'Verbs', icon: BookOpen },
+    { id: 'adjectives', label: 'Adjectives', icon: BookOpen },
+    { id: 'adverbs', label: 'Adverbs', icon: BookOpen },
+    { id: 'articles', label: 'Articles', icon: BookOpen },
+    { id: 'plural-nouns', label: 'Plural Nouns', icon: BookOpen },
+    { id: 'add-your-own', label: 'Add Your Own Sheet', icon: Plus },
     { id: 'settings', label: 'Settings', icon: Settings },
   ] as const;
 
@@ -81,10 +51,63 @@ function App() {
         </nav>
 
         <main className="max-w-4xl mx-auto">
-          {activeTab === 'deck-1' && <FlashcardApp deckId="deck-1" />}
-          {activeTab === 'deck-2' && <FlashcardApp deckId="deck-2" />}
-          {activeTab === 'deck-3' && <FlashcardApp deckId="deck-3" />}
-          {activeTab === 'deck-4' && <FlashcardApp deckId="deck-4" />}
+          {activeTab === 'steves-words' && (
+            <FlashcardApp 
+              deckId="steves-words" 
+              googleSheetUrl="https://docs.google.com/spreadsheets/d/e/2PACX-1vRa3k9eFOlMbkJEE4SZqhFvaqtbAzR3-ecP8tBrvXJINQmr4XfWYkzZkBGvbMINOpjCi7JqU75NRNrA/pubhtml"
+              deckName="Steve's Words"
+            />
+          )}
+          {activeTab === 'nouns' && (
+            <FlashcardApp 
+              deckId="nouns" 
+              googleSheetUrl="https://docs.google.com/spreadsheets/d/e/2PACX-1vQrmiCIbssbOaWrEkF5tBH1TZXRN3RoVEBypO6jzOXDTu8d5nQM0FR2Y9TldVunwZowKA81jJMEZuJg/pubhtml"
+              sheetTab="Nouns"
+              deckName="Nouns"
+            />
+          )}
+          {activeTab === 'verbs' && (
+            <FlashcardApp 
+              deckId="verbs" 
+              googleSheetUrl="https://docs.google.com/spreadsheets/d/e/2PACX-1vQrmiCIbssbOaWrEkF5tBH1TZXRN3RoVEBypO6jzOXDTu8d5nQM0FR2Y9TldVunwZowKA81jJMEZuJg/pubhtml"
+              sheetTab="Verbs"
+              deckName="Verbs"
+            />
+          )}
+          {activeTab === 'adjectives' && (
+            <FlashcardApp 
+              deckId="adjectives" 
+              googleSheetUrl="https://docs.google.com/spreadsheets/d/e/2PACX-1vQrmiCIbssbOaWrEkF5tBH1TZXRN3RoVEBypO6jzOXDTu8d5nQM0FR2Y9TldVunwZowKA81jJMEZuJg/pubhtml"
+              sheetTab="Adjectives"
+              deckName="Adjectives"
+            />
+          )}
+          {activeTab === 'adverbs' && (
+            <FlashcardApp 
+              deckId="adverbs" 
+              googleSheetUrl="https://docs.google.com/spreadsheets/d/e/2PACX-1vQrmiCIbssbOaWrEkF5tBH1TZXRN3RoVEBypO6jzOXDTu8d5nQM0FR2Y9TldVunwZowKA81jJMEZuJg/pubhtml"
+              sheetTab="Adverbs"
+              deckName="Adverbs"
+            />
+          )}
+          {activeTab === 'articles' && (
+            <FlashcardApp 
+              deckId="articles" 
+              googleSheetUrl="https://docs.google.com/spreadsheets/d/e/2PACX-1vQrmiCIbssbOaWrEkF5tBH1TZXRN3RoVEBypO6jzOXDTu8d5nQM0FR2Y9TldVunwZowKA81jJMEZuJg/pubhtml"
+              sheetTab="Articles"
+              deckName="Articles"
+              isArticlesMode={true}
+            />
+          )}
+          {activeTab === 'plural-nouns' && (
+            <FlashcardApp 
+              deckId="plural-nouns" 
+              googleSheetUrl="https://docs.google.com/spreadsheets/d/e/2PACX-1vQrmiCIbssbOaWrEkF5tBH1TZXRN3RoVEBypO6jzOXDTu8d5nQM0FR2Y9TldVunwZowKA81jJMEZuJg/pubhtml"
+              sheetTab="Plural Nouns"
+              deckName="Plural Nouns"
+            />
+          )}
+          {activeTab === 'add-your-own' && <AddYourOwnSheet />}
           {activeTab === 'settings' && <SettingsPanel />}
         </main>
       </div>

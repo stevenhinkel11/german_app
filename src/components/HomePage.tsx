@@ -1,4 +1,4 @@
-import { BookOpen, Settings, Plus, Home } from 'lucide-react';
+import { BookOpen, Plus } from 'lucide-react';
 
 interface HomePageProps {
   onNavigate: (tab: string) => void;

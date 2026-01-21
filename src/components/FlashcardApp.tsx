@@ -22,6 +22,7 @@ interface FlashcardAppProps {
   sheetTab?: string;
   deckName?: string;
   isArticlesMode?: boolean;
+  isPluralNounsMode?: boolean;
 }
 
 const FlashcardApp: React.FC<FlashcardAppProps> = ({ 
@@ -29,7 +30,8 @@ const FlashcardApp: React.FC<FlashcardAppProps> = ({
   googleSheetUrl: initialGoogleSheetUrl,
   sheetTab,
   deckName: initialDeckName,
-  isArticlesMode = false
+  isArticlesMode = false,
+  isPluralNounsMode = false
 }) => {
   const [flashcards, setFlashcards] = useState<Flashcard[]>([]);
   const [currentIndex, setCurrentIndex] = useState(0);
@@ -47,6 +49,8 @@ const FlashcardApp: React.FC<FlashcardAppProps> = ({
   const [showNewSetConfirmation, setShowNewSetConfirmation] = useState(false);
   const [deckName, setDeckName] = useState<string>(initialDeckName || deckId.replace('deck-', 'Deck '));
   const [showArticle, setShowArticle] = useState(false);
+  const [showPlural, setShowPlural] = useState(false);
+  const [isSingular, setIsSingular] = useState(true); // Default to Singular for Plural Nouns mode
 
 
 
@@ -455,12 +459,18 @@ const FlashcardApp: React.FC<FlashcardAppProps> = ({
     if (isArticlesMode) {
       return card.german; // Always show the noun
     }
+    if (isPluralNounsMode) {
+      return isSingular ? card.german : card.english; // Singular or Plural
+    }
     return studyDirection === 'german-to-english' ? card.german : card.english;
   };
 
   const getAnswerText = (card: Flashcard) => {
     if (isArticlesMode) {
       return card.english; // Article is stored in english field
+    }
+    if (isPluralNounsMode) {
+      return isSingular ? card.english : card.german; // Plural or Singular
     }
     return studyDirection === 'german-to-english' ? card.english : card.german;
   };
@@ -474,37 +484,61 @@ const FlashcardApp: React.FC<FlashcardAppProps> = ({
       <div className="card p-6">
         <h2 className="text-xl font-semibold mb-4 flex items-center gap-2">
           {deckName} - Flashcard Settings
-          {!isArticlesMode && (
+          {!isArticlesMode && !isPluralNounsMode && (
             <span className="text-sm px-2 py-1 rounded-full bg-blue-100 text-blue-700">
               {studyDirection === 'german-to-english' ? '🇩🇪 → 🇺🇸' : '🇺🇸 → 🇩🇪'}
             </span>
           )}
+          {isPluralNounsMode && (
+            <span className="text-sm px-2 py-1 rounded-full bg-blue-100 text-blue-700">
+              {isSingular ? 'Singular' : 'Plural'}
+            </span>
+          )}
         </h2>
-        <div className="mb-4">
-          <label className="block text-sm font-medium mb-2">Deck Name</label>
-          <input
-            type="text"
-            value={deckName}
-            onChange={(e) => {
-              const newName = e.target.value || deckId.replace('deck-', 'Deck ');
-              setDeckName(newName);
-              localStorage.setItem(`deck-name-${deckId}`, newName);
-            }}
-            placeholder="Enter deck name"
-            className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500"
-          />
-        </div>
-        <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-          <div>
-            <label className="block text-sm font-medium mb-2">Google Sheets URL</label>
-            <input
-              type="url"
-              value={googleSheetUrl}
-              onChange={(e) => setGoogleSheetUrl(e.target.value)}
-              placeholder="https://docs.google.com/spreadsheets/d/..."
-              className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500"
-            />
+        {initialGoogleSheetUrl && (
+          <div className="mb-4 p-3 bg-gray-50 rounded-lg">
+            <label className="block text-sm font-medium mb-1">Source</label>
+            <a
+              href={googleSheetUrl}
+              target="_blank"
+              rel="noopener noreferrer"
+              className="text-blue-600 hover:text-blue-800 underline text-sm break-all"
+            >
+              {googleSheetUrl}
+            </a>
           </div>
+        )}
+        {!initialGoogleSheetUrl && (
+          <>
+            <div className="mb-4">
+              <label className="block text-sm font-medium mb-2">Deck Name</label>
+              <input
+                type="text"
+                value={deckName}
+                onChange={(e) => {
+                  const newName = e.target.value || deckId.replace('deck-', 'Deck ');
+                  setDeckName(newName);
+                  localStorage.setItem(`deck-name-${deckId}`, newName);
+                }}
+                placeholder="Enter deck name"
+                className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500"
+              />
+            </div>
+            <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+              <div>
+                <label className="block text-sm font-medium mb-2">Google Sheets URL</label>
+                <input
+                  type="url"
+                  value={googleSheetUrl}
+                  onChange={(e) => setGoogleSheetUrl(e.target.value)}
+                  placeholder="https://docs.google.com/spreadsheets/d/..."
+                  className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500"
+                />
+              </div>
+            </div>
+          </>
+        )}
+        <div className={initialGoogleSheetUrl ? "mt-4" : ""}>
           <div>
             <label className="block text-sm font-medium mb-2">Cards per Day</label>
             <select
@@ -703,9 +737,14 @@ const FlashcardApp: React.FC<FlashcardAppProps> = ({
             <span className="text-xs px-2 py-1 rounded-full bg-gray-100 text-gray-600">
               {flashcards.length > 10 ? `${flashcards.length} words from Google Sheets` : 'Sample words'}
             </span>
-            {!isArticlesMode && (
+            {!isArticlesMode && !isPluralNounsMode && (
               <span className="text-xs px-2 py-1 rounded-full bg-blue-100 text-blue-700">
                 {studyDirection === 'german-to-english' ? '🇩🇪 → 🇺🇸' : '🇺🇸 → 🇩🇪'}
+              </span>
+            )}
+            {isPluralNounsMode && (
+              <span className="text-xs px-2 py-1 rounded-full bg-blue-100 text-blue-700">
+                {isSingular ? 'Singular' : 'Plural'}
               </span>
             )}
             <span className="text-sm text-gray-600">{currentIndex + 1} / {dailySet.length}</span>
@@ -723,8 +762,8 @@ const FlashcardApp: React.FC<FlashcardAppProps> = ({
       {currentCard && (
         <div className="card p-8">
           <div className="text-center">
-            {/* Study Direction Toggle - Hidden for Articles mode */}
-            {!isArticlesMode && (
+            {/* Study Direction Toggle - Hidden for Articles mode, replaced with Singular/Plural for Plural Nouns */}
+            {!isArticlesMode && !isPluralNounsMode && (
               <div className="flex justify-center mb-4">
                 <div className="bg-gray-100 rounded-lg p-1 flex items-center">
                   <button
@@ -756,15 +795,59 @@ const FlashcardApp: React.FC<FlashcardAppProps> = ({
                 </div>
               </div>
             )}
+            {/* Singular/Plural Toggle for Plural Nouns mode */}
+            {isPluralNounsMode && (
+              <div className="flex justify-center mb-4">
+                <div className="bg-gray-100 rounded-lg p-1 flex items-center">
+                  <button
+                    onClick={() => {
+                      setIsSingular(true);
+                      setShowPlural(false);
+                    }}
+                    className={`px-4 py-2 rounded-md text-sm font-medium transition-all duration-200 flex items-center gap-2 ${
+                      isSingular
+                        ? 'bg-blue-600 text-white'
+                        : 'text-gray-600 hover:text-gray-800'
+                    }`}
+                  >
+                    Singular
+                  </button>
+                  <button
+                    onClick={() => {
+                      setIsSingular(!isSingular);
+                      setShowPlural(false);
+                    }}
+                    className="p-2 text-gray-400 hover:text-gray-600"
+                  >
+                    <ArrowLeftRight size={16} />
+                  </button>
+                  <button
+                    onClick={() => {
+                      setIsSingular(false);
+                      setShowPlural(false);
+                    }}
+                    className={`px-4 py-2 rounded-md text-sm font-medium transition-all duration-200 flex items-center gap-2 ${
+                      !isSingular
+                        ? 'bg-blue-600 text-white'
+                        : 'text-gray-600 hover:text-gray-800'
+                    }`}
+                  >
+                    Plural
+                  </button>
+                </div>
+              </div>
+            )}
 
             <div className="mb-6">
               <div className="text-3xl font-bold text-gray-900 mb-2">
                 {isArticlesMode 
                   ? (showArticle ? `${getAnswerText(currentCard)} ${getQuestionText(currentCard)}` : getQuestionText(currentCard))
+                  : isPluralNounsMode
+                  ? (showPlural ? `${getQuestionText(currentCard)} / ${getAnswerText(currentCard)}` : getQuestionText(currentCard))
                   : (showAnswer ? getAnswerText(currentCard) : getQuestionText(currentCard))
                 }
               </div>
-              {currentCard.category && !isArticlesMode && (
+              {currentCard.category && !isArticlesMode && !isPluralNounsMode && (
                 <div className="text-sm text-gray-500 uppercase tracking-wide">
                   {currentCard.category}
                 </div>
@@ -775,6 +858,8 @@ const FlashcardApp: React.FC<FlashcardAppProps> = ({
               onClick={() => {
                 if (isArticlesMode) {
                   setShowArticle(!showArticle);
+                } else if (isPluralNounsMode) {
+                  setShowPlural(!showPlural);
                 } else {
                   setShowAnswer(!showAnswer);
                 }
@@ -783,6 +868,8 @@ const FlashcardApp: React.FC<FlashcardAppProps> = ({
             >
               {isArticlesMode
                 ? (showArticle ? 'Hide Article' : 'Show Article')
+                : isPluralNounsMode
+                ? (showPlural ? 'Hide Plural' : 'Show Plural')
                 : (showAnswer 
                     ? (studyDirection === 'german-to-english' ? 'Show German' : 'Show English')
                     : (studyDirection === 'german-to-english' ? 'Show English' : 'Show German')
@@ -790,7 +877,7 @@ const FlashcardApp: React.FC<FlashcardAppProps> = ({
               }
             </button>
 
-            {(showAnswer || (isArticlesMode && showArticle)) && (
+            {(showAnswer || (isArticlesMode && showArticle) || (isPluralNounsMode && showPlural)) && (
               <div className="flex justify-center gap-4 flex-wrap">
                 <button
                   onClick={() => markCard('got-it')}

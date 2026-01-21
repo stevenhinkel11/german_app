@@ -1,15 +1,17 @@
 import { useState } from 'react';
-import { BookOpen, Settings, Plus } from 'lucide-react';
+import { BookOpen, Settings, Plus, Home } from 'lucide-react';
 import FlashcardApp from './components/FlashcardApp';
 import SettingsPanel from './components/SettingsPanel';
 import AddYourOwnSheet from './components/AddYourOwnSheet';
+import HomePage from './components/HomePage';
 
-type Tab = 'steves-words' | 'nouns' | 'verbs' | 'adjectives' | 'adverbs' | 'articles' | 'plural-nouns' | 'add-your-own' | 'settings';
+type Tab = 'home' | 'steves-words' | 'nouns' | 'verbs' | 'adjectives' | 'adverbs' | 'articles' | 'plural-nouns' | 'add-your-own' | 'settings';
 
 function App() {
-  const [activeTab, setActiveTab] = useState<Tab>('steves-words');
+  const [activeTab, setActiveTab] = useState<Tab>('home');
 
   const tabs = [
+    { id: 'home', label: 'Home', icon: Home },
     { id: 'steves-words', label: "Steve's Words", icon: BookOpen },
     { id: 'nouns', label: 'Nouns', icon: BookOpen },
     { id: 'verbs', label: 'Verbs', icon: BookOpen },
@@ -51,6 +53,9 @@ function App() {
         </nav>
 
         <main className="max-w-4xl mx-auto">
+          {activeTab === 'home' && (
+            <HomePage onNavigate={(tab) => setActiveTab(tab as Tab)} />
+          )}
           {activeTab === 'steves-words' && (
             <FlashcardApp 
               deckId="steves-words" 
@@ -105,6 +110,7 @@ function App() {
               googleSheetUrl="https://docs.google.com/spreadsheets/d/e/2PACX-1vQrmiCIbssbOaWrEkF5tBH1TZXRN3RoVEBypO6jzOXDTu8d5nQM0FR2Y9TldVunwZowKA81jJMEZuJg/pubhtml"
               sheetTab="Plural Nouns"
               deckName="Plural Nouns"
+              isPluralNounsMode={true}
             />
           )}
           {activeTab === 'add-your-own' && <AddYourOwnSheet />}

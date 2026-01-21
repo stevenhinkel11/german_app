@@ -16,7 +16,11 @@ interface FlashcardProgress {
   streak: number;
 }
 
-const FlashcardApp: React.FC = () => {
+interface FlashcardAppProps {
+  deckId: string;
+}
+
+const FlashcardApp: React.FC<FlashcardAppProps> = ({ deckId }) => {
   const [flashcards, setFlashcards] = useState<Flashcard[]>([]);
   const [currentIndex, setCurrentIndex] = useState(0);
   const [showAnswer, setShowAnswer] = useState(false);
@@ -29,12 +33,13 @@ const FlashcardApp: React.FC = () => {
   const [showImportOptions, setShowImportOptions] = useState(false);
   const [pasteText, setPasteText] = useState('');
   const [showNewSetConfirmation, setShowNewSetConfirmation] = useState(false);
+  const [deckName, setDeckName] = useState<string>(deckId.replace('deck-', 'Deck '));
 
 
 
   useEffect(() => {
-    // Load progress from localStorage
-    const savedProgress = localStorage.getItem('flashcard-progress');
+    // Load progress from localStorage (deck-specific)
+    const savedProgress = localStorage.getItem(`flashcard-progress-${deckId}`);
     if (savedProgress) {
       const progressData = JSON.parse(savedProgress);
       const progressMap = new Map();
@@ -47,20 +52,32 @@ const FlashcardApp: React.FC = () => {
       setProgress(progressMap);
     }
 
-    // Load Google Sheets URL
-    const savedUrl = localStorage.getItem('google-sheet-url');
+    // Load Google Sheets URL (deck-specific)
+    const savedUrl = localStorage.getItem(`google-sheet-url-${deckId}`);
     if (savedUrl) {
       setGoogleSheetUrl(savedUrl);
     }
 
-    // Load study direction preference
+    // Load study direction preference (shared across decks)
     const savedDirection = localStorage.getItem('study-direction') as 'german-to-english' | 'english-to-german';
     if (savedDirection) {
       setStudyDirection(savedDirection);
     }
 
+    // Load cards per day (deck-specific)
+    const savedCardsPerDay = localStorage.getItem(`cards-per-day-${deckId}`);
+    if (savedCardsPerDay) {
+      setCardsPerDay(parseInt(savedCardsPerDay));
+    }
+
+    // Load deck name (deck-specific)
+    const savedDeckName = localStorage.getItem(`deck-name-${deckId}`);
+    if (savedDeckName) {
+      setDeckName(savedDeckName);
+    }
+
     // Try to load saved flashcards first, otherwise auto-load your deck
-    const savedFlashcards = localStorage.getItem('saved-flashcards');
+    const savedFlashcards = localStorage.getItem(`saved-flashcards-${deckId}`);
     if (savedFlashcards) {
       const cards = JSON.parse(savedFlashcards);
       setFlashcards(cards);
@@ -69,13 +86,23 @@ const FlashcardApp: React.FC = () => {
       // Auto-load your Google Sheets deck on first visit
       loadFromGoogleSheets();
     }
-  }, []);
+  }, [deckId]);
+
+  // Fisher-Yates shuffle algorithm for proper randomization
+  const shuffleArray = <T,>(array: T[]): T[] => {
+    const shuffled = [...array];
+    for (let i = shuffled.length - 1; i > 0; i--) {
+      const j = Math.floor(Math.random() * (i + 1));
+      [shuffled[i], shuffled[j]] = [shuffled[j], shuffled[i]];
+    }
+    return shuffled;
+  };
 
   const generateDailySet = (cards: Flashcard[]) => {
     const today = new Date().toDateString();
-    const savedDaily = localStorage.getItem(`daily-set-${today}`);
+    const savedDaily = localStorage.getItem(`daily-set-${deckId}-${today}`);
     
-    console.log(`Generating daily set from ${cards.length} cards`);
+    console.log(`Generating daily set from ${cards.length} cards for ${deckId}`);
     
     if (savedDaily) {
       console.log('Using saved daily set');
@@ -84,7 +111,7 @@ const FlashcardApp: React.FC = () => {
       // Generate new daily set with spaced repetition
       console.log(`Creating new daily set with ${cardsPerDay} cards using spaced repetition`);
       
-      const savedProgress = localStorage.getItem('flashcard-progress');
+      const savedProgress = localStorage.getItem(`flashcard-progress-${deckId}`);
       const progressData = savedProgress ? JSON.parse(savedProgress) : {};
       const todayDate = new Date();
       
@@ -132,18 +159,23 @@ const FlashcardApp: React.FC = () => {
         - Excluded cards (still resting): ${excludedCards.length}`);
       
       // Build the daily set: priority cards first, then fill with available cards
+      // Use Fisher-Yates shuffle for proper randomization
       let daily: Flashcard[] = [...priorityCards];
       
       if (daily.length < cardsPerDay && availableCards.length > 0) {
-        const shuffled = [...availableCards].sort(() => Math.random() - 0.5);
+        // Shuffle available cards properly using Fisher-Yates
+        const shuffled = shuffleArray(availableCards);
         const neededCards = cardsPerDay - daily.length;
         daily = [...daily, ...shuffled.slice(0, neededCards)];
       }
       
+      // Shuffle the final daily set to mix priority and new cards
+      daily = shuffleArray(daily);
+      
       console.log(`🎯 Final daily set: ${daily.length} cards (${priorityCards.length} priority + ${daily.length - priorityCards.length} new/review)`);
       
       setDailySet(daily);
-      localStorage.setItem(`daily-set-${today}`, JSON.stringify(daily));
+      localStorage.setItem(`daily-set-${deckId}-${today}`, JSON.stringify(daily));
     }
   };
 
@@ -156,9 +188,15 @@ const FlashcardApp: React.FC = () => {
       try {
         const text = e.target?.result as string;
         const cards = parseCSVText(text);
+        // Try to extract deck name from first card's category
+        if (cards.length > 0 && cards[0].category && cards[0].category !== 'vocabulary') {
+          const extractedName = cards[0].category.charAt(0).toUpperCase() + cards[0].category.slice(1);
+          setDeckName(extractedName);
+          localStorage.setItem(`deck-name-${deckId}`, extractedName);
+        }
         setFlashcards(cards);
         generateDailySet(cards);
-        localStorage.setItem('saved-flashcards', JSON.stringify(cards));
+        localStorage.setItem(`saved-flashcards-${deckId}`, JSON.stringify(cards));
         alert(`Successfully imported ${cards.length} words from CSV!`);
         setShowImportOptions(false);
       } catch (error) {
@@ -173,9 +211,15 @@ const FlashcardApp: React.FC = () => {
     
     try {
       const cards = parseCSVText(pasteText);
+      // Try to extract deck name from first card's category
+      if (cards.length > 0 && cards[0].category && cards[0].category !== 'vocabulary') {
+        const extractedName = cards[0].category.charAt(0).toUpperCase() + cards[0].category.slice(1);
+        setDeckName(extractedName);
+        localStorage.setItem(`deck-name-${deckId}`, extractedName);
+      }
       setFlashcards(cards);
       generateDailySet(cards);
-      localStorage.setItem('saved-flashcards', JSON.stringify(cards));
+      localStorage.setItem(`saved-flashcards-${deckId}`, JSON.stringify(cards));
       alert(`Successfully imported ${cards.length} words from text!`);
       setPasteText('');
       setShowImportOptions(false);
@@ -266,14 +310,23 @@ const FlashcardApp: React.FC = () => {
       
              console.log(`Loaded ${cards.length} cards from Google Sheets`);
        
+       // Try to extract deck name from first card's category or use default
+       let extractedName = deckId.replace('deck-', 'Deck ');
+       if (cards.length > 0 && cards[0].category && cards[0].category !== 'vocabulary') {
+         // Use category as deck name if it's meaningful
+         extractedName = cards[0].category.charAt(0).toUpperCase() + cards[0].category.slice(1);
+       }
+       setDeckName(extractedName);
+       localStorage.setItem(`deck-name-${deckId}`, extractedName);
+       
        // Clear any existing daily set to force regeneration with new words
        const today = new Date().toDateString();
-       localStorage.removeItem(`daily-set-${today}`);
+       localStorage.removeItem(`daily-set-${deckId}-${today}`);
        
        setFlashcards(cards);
        generateDailySet(cards);
-       localStorage.setItem('google-sheet-url', googleSheetUrl);
-       localStorage.setItem('saved-flashcards', JSON.stringify(cards));
+       localStorage.setItem(`google-sheet-url-${deckId}`, googleSheetUrl);
+       localStorage.setItem(`saved-flashcards-${deckId}`, JSON.stringify(cards));
        
        // Show success message
        alert(`Successfully loaded ${cards.length} words from your Google Sheet!`);
@@ -300,9 +353,9 @@ const FlashcardApp: React.FC = () => {
     newProgressMap.set(currentCard.id, newProgress);
     setProgress(newProgressMap);
 
-    // Save to localStorage
+    // Save to localStorage (deck-specific)
     const progressObj = Object.fromEntries(newProgressMap);
-    localStorage.setItem('flashcard-progress', JSON.stringify(progressObj));
+    localStorage.setItem(`flashcard-progress-${deckId}`, JSON.stringify(progressObj));
 
     // If card is marked as repeat, add it back to the end of the daily set
     let currentDailySet = dailySet;
@@ -315,7 +368,7 @@ const FlashcardApp: React.FC = () => {
       
       // Update the saved daily set as well
       const today = new Date().toDateString();
-      localStorage.setItem(`daily-set-${today}`, JSON.stringify(updatedDailySet));
+      localStorage.setItem(`daily-set-${deckId}-${today}`, JSON.stringify(updatedDailySet));
     }
 
     // Move to next card
@@ -355,11 +408,25 @@ const FlashcardApp: React.FC = () => {
       {/* Settings Panel */}
       <div className="card p-6">
         <h2 className="text-xl font-semibold mb-4 flex items-center gap-2">
-          Flashcard Settings
+          {deckName} - Flashcard Settings
           <span className="text-sm px-2 py-1 rounded-full bg-blue-100 text-blue-700">
             {studyDirection === 'german-to-english' ? '🇩🇪 → 🇺🇸' : '🇺🇸 → 🇩🇪'}
           </span>
         </h2>
+        <div className="mb-4">
+          <label className="block text-sm font-medium mb-2">Deck Name</label>
+          <input
+            type="text"
+            value={deckName}
+            onChange={(e) => {
+              const newName = e.target.value || deckId.replace('deck-', 'Deck ');
+              setDeckName(newName);
+              localStorage.setItem(`deck-name-${deckId}`, newName);
+            }}
+            placeholder="Enter deck name"
+            className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500"
+          />
+        </div>
         <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
           <div>
             <label className="block text-sm font-medium mb-2">Google Sheets URL</label>
@@ -375,7 +442,11 @@ const FlashcardApp: React.FC = () => {
             <label className="block text-sm font-medium mb-2">Cards per Day</label>
             <select
               value={cardsPerDay}
-              onChange={(e) => setCardsPerDay(parseInt(e.target.value))}
+              onChange={(e) => {
+                const newValue = parseInt(e.target.value);
+                setCardsPerDay(newValue);
+                localStorage.setItem(`cards-per-day-${deckId}`, newValue.toString());
+              }}
               className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500"
             >
               <option value={10}>10 cards</option>
@@ -404,7 +475,7 @@ const FlashcardApp: React.FC = () => {
             onClick={() => {
               // Clear cached daily set and generate new one
               const today = new Date().toDateString();
-              localStorage.removeItem(`daily-set-${today}`);
+              localStorage.removeItem(`daily-set-${deckId}-${today}`);
               generateDailySet(flashcards);
               setCurrentIndex(0);
               setShowAnswer(false);

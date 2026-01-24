@@ -441,6 +441,14 @@ const FlashcardApp: React.FC<FlashcardAppProps> = ({
       console.log(`Moving to next card at index ${nextIndex}`);
       setCurrentIndex(nextIndex);
       setShowAnswer(false);
+      // Reset article visibility for Articles mode when moving to next card
+      if (isArticlesMode) {
+        setShowArticle(false);
+      }
+      // Reset plural visibility for Plural Nouns mode when moving to next card
+      if (isPluralNounsMode) {
+        setShowPlural(false);
+      }
     } else {
       // End of session
       console.log('End of session reached');
@@ -934,6 +942,14 @@ const FlashcardApp: React.FC<FlashcardAppProps> = ({
             if (currentIndex < dailySet.length - 1) {
               setCurrentIndex(currentIndex + 1);
               setShowAnswer(false);
+              // Reset article visibility for Articles mode when going to next card
+              if (isArticlesMode) {
+                setShowArticle(false);
+              }
+              // Reset plural visibility for Plural Nouns mode when going to next card
+              if (isPluralNounsMode) {
+                setShowPlural(false);
+              }
             }
           }}
           disabled={currentIndex === dailySet.length - 1}

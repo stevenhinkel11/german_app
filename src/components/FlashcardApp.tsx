@@ -488,6 +488,278 @@ const FlashcardApp: React.FC<FlashcardAppProps> = ({
 
   return (
     <div className="space-y-6">
+      {/* Flashcard */}
+      {currentCard && (
+        <div className="card p-8">
+          <div className="text-center">
+            {/* Study Direction Toggle - Hidden for Articles mode, replaced with Singular/Plural for Plural Nouns */}
+            {!isArticlesMode && !isPluralNounsMode && (
+              <div className="flex justify-center mb-4">
+                <div className="bg-gray-100 rounded-lg p-1 flex items-center">
+                  <button
+                    onClick={toggleStudyDirection}
+                    className={`px-4 py-2 rounded-md text-sm font-medium transition-all duration-200 flex items-center gap-2 ${
+                      studyDirection === 'german-to-english'
+                        ? 'bg-blue-600 text-white'
+                        : 'text-gray-600 hover:text-gray-800'
+                    }`}
+                  >
+                    🇩🇪 → 🇺🇸
+                  </button>
+                  <button
+                    onClick={toggleStudyDirection}
+                    className="p-2 text-gray-400 hover:text-gray-600"
+                  >
+                    <ArrowLeftRight size={16} />
+                  </button>
+                  <button
+                    onClick={toggleStudyDirection}
+                    className={`px-4 py-2 rounded-md text-sm font-medium transition-all duration-200 flex items-center gap-2 ${
+                      studyDirection === 'english-to-german'
+                        ? 'bg-blue-600 text-white'
+                        : 'text-gray-600 hover:text-gray-800'
+                    }`}
+                  >
+                    🇺🇸 → 🇩🇪
+                  </button>
+                </div>
+              </div>
+            )}
+            {/* Singular/Plural Toggle for Plural Nouns mode */}
+            {isPluralNounsMode && (
+              <div className="flex justify-center mb-4">
+                <div className="bg-gray-100 rounded-lg p-1 flex items-center">
+                  <button
+                    onClick={() => {
+                      setIsSingular(true);
+                      setShowPlural(false);
+                    }}
+                    className={`px-4 py-2 rounded-md text-sm font-medium transition-all duration-200 flex items-center gap-2 ${
+                      isSingular
+                        ? 'bg-blue-600 text-white'
+                        : 'text-gray-600 hover:text-gray-800'
+                    }`}
+                  >
+                    Singular
+                  </button>
+                  <button
+                    onClick={() => {
+                      setIsSingular(!isSingular);
+                      setShowPlural(false);
+                    }}
+                    className="p-2 text-gray-400 hover:text-gray-600"
+                  >
+                    <ArrowLeftRight size={16} />
+                  </button>
+                  <button
+                    onClick={() => {
+                      setIsSingular(false);
+                      setShowPlural(false);
+                    }}
+                    className={`px-4 py-2 rounded-md text-sm font-medium transition-all duration-200 flex items-center gap-2 ${
+                      !isSingular
+                        ? 'bg-blue-600 text-white'
+                        : 'text-gray-600 hover:text-gray-800'
+                    }`}
+                  >
+                    Plural
+                  </button>
+                </div>
+              </div>
+            )}
+
+            <div className="mb-6">
+              <div className="text-3xl font-bold text-gray-900 mb-2">
+                {isArticlesMode 
+                  ? (showArticle ? `${getAnswerText(currentCard)} ${getQuestionText(currentCard)}` : getQuestionText(currentCard))
+                  : isPluralNounsMode
+                  ? (showPlural ? `${getQuestionText(currentCard)} / ${getAnswerText(currentCard)}` : getQuestionText(currentCard))
+                  : (showAnswer ? getAnswerText(currentCard) : getQuestionText(currentCard))
+                }
+              </div>
+              {currentCard.category && !isArticlesMode && !isPluralNounsMode && (
+                <div className="text-sm text-gray-500 uppercase tracking-wide">
+                  {currentCard.category}
+                </div>
+              )}
+            </div>
+
+            <button
+              onClick={() => {
+                if (isArticlesMode) {
+                  setShowArticle(!showArticle);
+                } else if (isPluralNounsMode) {
+                  setShowPlural(!showPlural);
+                } else {
+                  setShowAnswer(!showAnswer);
+                }
+              }}
+              className="btn-primary mb-6"
+            >
+              {isArticlesMode
+                ? (showArticle ? 'Hide Article' : 'Show Article')
+                : isPluralNounsMode
+                ? (showPlural ? 'Hide Plural' : 'Show Plural')
+                : (showAnswer 
+                    ? (studyDirection === 'german-to-english' ? 'Show German' : 'Show English')
+                    : (studyDirection === 'german-to-english' ? 'Show English' : 'Show German')
+                  )
+              }
+            </button>
+
+            {(showAnswer || (isArticlesMode && showArticle) || (isPluralNounsMode && showPlural)) && (
+              <div className="flex justify-center gap-4 flex-wrap">
+                <button
+                  onClick={() => markCard('got-it')}
+                  className="btn-success flex items-center gap-2"
+                  title="I know this well! (Will return in 3-30 days)"
+                >
+                  <Check size={16} />
+                  Got it!
+                </button>
+                <button
+                  onClick={() => markCard('not-quite')}
+                  className="btn-warning flex items-center gap-2"
+                  title="Still learning (Will appear in future sessions)"
+                >
+                  <RotateCcw size={16} />
+                  Not quite
+                </button>
+                <button
+                  onClick={() => markCard('repeat')}
+                  className="btn-danger flex items-center gap-2"
+                  title="Need more practice (Will appear again in this session)"
+                >
+                  <X size={16} />
+                  Repeat
+                </button>
+              </div>
+            )}
+          </div>
+
+          {/* Progress Bar - Part of Flashcard Section */}
+          <div className="card p-4 mt-6">
+            <div className="flex justify-between items-center mb-2">
+              <span className="text-sm font-medium">Session Progress</span>
+              <div className="flex items-center gap-2">
+                <span className="text-xs px-2 py-1 rounded-full bg-gray-100 text-gray-600">
+                  {flashcards.length > 10 ? `${flashcards.length} words from Google Sheets` : 'Sample words'}
+                </span>
+                {!isArticlesMode && !isPluralNounsMode && (
+                  <span className="text-xs px-2 py-1 rounded-full bg-blue-100 text-blue-700">
+                    {studyDirection === 'german-to-english' ? '🇩🇪 → 🇺🇸' : '🇺🇸 → 🇩🇪'}
+                  </span>
+                )}
+                {isPluralNounsMode && (
+                  <span className="text-xs px-2 py-1 rounded-full bg-blue-100 text-blue-700">
+                    {isSingular ? 'Singular' : 'Plural'}
+                  </span>
+                )}
+                <span className="text-sm text-gray-600">{currentIndex + 1} / {dailySet.length}</span>
+              </div>
+            </div>
+            <div className="w-full bg-gray-200 rounded-full h-2">
+              <div
+                className="bg-blue-600 h-2 rounded-full transition-all duration-300"
+                style={{ width: `${sessionProgress}%` }}
+              ></div>
+            </div>
+          </div>
+
+          {/* Navigation - Part of Flashcard Section */}
+          <div className="flex justify-between items-center mt-4">
+            <button
+              onClick={() => {
+                if (currentIndex > 0) {
+                  setCurrentIndex(currentIndex - 1);
+                  setShowAnswer(false);
+                  // Reset article visibility for Articles mode when going to previous card
+                  if (isArticlesMode) {
+                    setShowArticle(false);
+                  }
+                  // Reset plural visibility for Plural Nouns mode when going to previous card
+                  if (isPluralNounsMode) {
+                    setShowPlural(false);
+                  }
+                }
+              }}
+              disabled={currentIndex === 0}
+              className="btn-secondary disabled:opacity-50 flex items-center gap-2"
+            >
+              <ChevronLeft size={16} />
+              Previous
+            </button>
+
+            <div className="text-sm text-gray-600">
+              Card {currentIndex + 1} of {dailySet.length}
+            </div>
+
+            <button
+              onClick={() => {
+                if (currentIndex < dailySet.length - 1) {
+                  setCurrentIndex(currentIndex + 1);
+                  setShowAnswer(false);
+                  // Reset article visibility for Articles mode when going to next card
+                  if (isArticlesMode) {
+                    setShowArticle(false);
+                  }
+                  // Reset plural visibility for Plural Nouns mode when going to next card
+                  if (isPluralNounsMode) {
+                    setShowPlural(false);
+                  }
+                }
+              }}
+              disabled={currentIndex === dailySet.length - 1}
+              className="btn-secondary disabled:opacity-50 flex items-center gap-2"
+            >
+              Next
+              <ChevronRight size={16} />
+            </button>
+          </div>
+        </div>
+      )}
+
+      {/* Spaced Repetition Statistics - Learning Progress Dashboard */}
+      {flashcards.length > 0 && (
+        <div className="card p-4 bg-gradient-to-r from-green-50 to-blue-50 border-green-200">
+          <h3 className="font-semibold text-gray-800 mb-3">📊 Learning Progress & Spaced Repetition</h3>
+          <div className="grid grid-cols-2 md:grid-cols-4 gap-4 text-center">
+            <div className="bg-white rounded-lg p-3">
+              <div className="text-2xl font-bold text-green-600">
+                {Array.from(progress.values()).filter(p => p.status === 'got-it').length}
+              </div>
+              <div className="text-sm text-green-700">Mastered</div>
+              <div className="text-xs text-gray-500">Resting 3-30 days</div>
+            </div>
+            <div className="bg-white rounded-lg p-3">
+              <div className="text-2xl font-bold text-yellow-600">
+                {Array.from(progress.values()).filter(p => p.status === 'not-quite').length}
+              </div>
+              <div className="text-sm text-yellow-700">Learning</div>
+              <div className="text-xs text-gray-500">Will reappear</div>
+            </div>
+            <div className="bg-white rounded-lg p-3">
+              <div className="text-2xl font-bold text-red-600">
+                {Array.from(progress.values()).filter(p => p.status === 'repeat').length}
+              </div>
+              <div className="text-sm text-red-700">Need Practice</div>
+              <div className="text-xs text-gray-500">High priority</div>
+            </div>
+            <div className="bg-white rounded-lg p-3">
+              <div className="text-2xl font-bold text-blue-600">
+                {flashcards.length - progress.size}
+              </div>
+              <div className="text-sm text-blue-700">New Words</div>
+              <div className="text-xs text-gray-500">Ready to learn</div>
+            </div>
+          </div>
+          <div className="mt-3 text-sm text-gray-600 text-center">
+            💡 <strong>Smart Scheduling:</strong> Words you mark as "Got it!" will return after 3-30 days based on your streak. 
+            "Not quite" and "Repeat" words always come back quickly.
+          </div>
+        </div>
+      )}
+
       {/* Settings Panel */}
       <div className="card p-6">
         <h2 className="text-xl font-semibold mb-4 flex items-center gap-2">
@@ -696,77 +968,7 @@ const FlashcardApp: React.FC<FlashcardAppProps> = ({
         </div>
       )}
 
-      {/* Spaced Repetition Statistics */}
-      {flashcards.length > 0 && (
-        <div className="card p-4 bg-gradient-to-r from-green-50 to-blue-50 border-green-200">
-          <h3 className="font-semibold text-gray-800 mb-3">📊 Learning Progress & Spaced Repetition</h3>
-          <div className="grid grid-cols-2 md:grid-cols-4 gap-4 text-center">
-            <div className="bg-white rounded-lg p-3">
-              <div className="text-2xl font-bold text-green-600">
-                {Array.from(progress.values()).filter(p => p.status === 'got-it').length}
-              </div>
-              <div className="text-sm text-green-700">Mastered</div>
-              <div className="text-xs text-gray-500">Resting 3-30 days</div>
-            </div>
-            <div className="bg-white rounded-lg p-3">
-              <div className="text-2xl font-bold text-yellow-600">
-                {Array.from(progress.values()).filter(p => p.status === 'not-quite').length}
-              </div>
-              <div className="text-sm text-yellow-700">Learning</div>
-              <div className="text-xs text-gray-500">Will reappear</div>
-            </div>
-            <div className="bg-white rounded-lg p-3">
-              <div className="text-2xl font-bold text-red-600">
-                {Array.from(progress.values()).filter(p => p.status === 'repeat').length}
-              </div>
-              <div className="text-sm text-red-700">Need Practice</div>
-              <div className="text-xs text-gray-500">High priority</div>
-            </div>
-            <div className="bg-white rounded-lg p-3">
-              <div className="text-2xl font-bold text-blue-600">
-                {flashcards.length - progress.size}
-              </div>
-              <div className="text-sm text-blue-700">New Words</div>
-              <div className="text-xs text-gray-500">Ready to learn</div>
-            </div>
-          </div>
-          <div className="mt-3 text-sm text-gray-600 text-center">
-            💡 <strong>Smart Scheduling:</strong> Words you mark as "Got it!" will return after 3-30 days based on your streak. 
-            "Not quite" and "Repeat" words always come back quickly.
-          </div>
-        </div>
-      )}
-
-      {/* Progress Bar */}
-      <div className="card p-4">
-        <div className="flex justify-between items-center mb-2">
-          <span className="text-sm font-medium">Session Progress</span>
-          <div className="flex items-center gap-2">
-            <span className="text-xs px-2 py-1 rounded-full bg-gray-100 text-gray-600">
-              {flashcards.length > 10 ? `${flashcards.length} words from Google Sheets` : 'Sample words'}
-            </span>
-            {!isArticlesMode && !isPluralNounsMode && (
-              <span className="text-xs px-2 py-1 rounded-full bg-blue-100 text-blue-700">
-                {studyDirection === 'german-to-english' ? '🇩🇪 → 🇺🇸' : '🇺🇸 → 🇩🇪'}
-              </span>
-            )}
-            {isPluralNounsMode && (
-              <span className="text-xs px-2 py-1 rounded-full bg-blue-100 text-blue-700">
-                {isSingular ? 'Singular' : 'Plural'}
-              </span>
-            )}
-            <span className="text-sm text-gray-600">{currentIndex + 1} / {dailySet.length}</span>
-          </div>
-        </div>
-        <div className="w-full bg-gray-200 rounded-full h-2">
-          <div
-            className="bg-blue-600 h-2 rounded-full transition-all duration-300"
-            style={{ width: `${sessionProgress}%` }}
-          ></div>
-        </div>
-      </div>
-
-      {/* Flashcard */}
+      {/* Flashcard with all controls */}
       {currentCard && (
         <div className="card p-8">
           <div className="text-center">
@@ -967,6 +1169,47 @@ const FlashcardApp: React.FC<FlashcardAppProps> = ({
           <ChevronRight size={16} />
         </button>
       </div>
+
+      {/* Spaced Repetition Statistics - Learning Progress Dashboard */}
+      {flashcards.length > 0 && (
+        <div className="card p-4 bg-gradient-to-r from-green-50 to-blue-50 border-green-200">
+          <h3 className="font-semibold text-gray-800 mb-3">📊 Learning Progress & Spaced Repetition</h3>
+          <div className="grid grid-cols-2 md:grid-cols-4 gap-4 text-center">
+            <div className="bg-white rounded-lg p-3">
+              <div className="text-2xl font-bold text-green-600">
+                {Array.from(progress.values()).filter(p => p.status === 'got-it').length}
+              </div>
+              <div className="text-sm text-green-700">Mastered</div>
+              <div className="text-xs text-gray-500">Resting 3-30 days</div>
+            </div>
+            <div className="bg-white rounded-lg p-3">
+              <div className="text-2xl font-bold text-yellow-600">
+                {Array.from(progress.values()).filter(p => p.status === 'not-quite').length}
+              </div>
+              <div className="text-sm text-yellow-700">Learning</div>
+              <div className="text-xs text-gray-500">Will reappear</div>
+            </div>
+            <div className="bg-white rounded-lg p-3">
+              <div className="text-2xl font-bold text-red-600">
+                {Array.from(progress.values()).filter(p => p.status === 'repeat').length}
+              </div>
+              <div className="text-sm text-red-700">Need Practice</div>
+              <div className="text-xs text-gray-500">High priority</div>
+            </div>
+            <div className="bg-white rounded-lg p-3">
+              <div className="text-2xl font-bold text-blue-600">
+                {flashcards.length - progress.size}
+              </div>
+              <div className="text-sm text-blue-700">New Words</div>
+              <div className="text-xs text-gray-500">Ready to learn</div>
+            </div>
+          </div>
+          <div className="mt-3 text-sm text-gray-600 text-center">
+            💡 <strong>Smart Scheduling:</strong> Words you mark as "Got it!" will return after 3-30 days based on your streak. 
+            "Not quite" and "Repeat" words always come back quickly.
+          </div>
+        </div>
+      )}
     </div>
   );
 };

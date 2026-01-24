@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { BookOpen, Settings, Plus, Home } from 'lucide-react';
+import { BookOpen, Settings, Plus, Home, Menu, X } from 'lucide-react';
 import FlashcardApp from './components/FlashcardApp';
 import SettingsPanel from './components/SettingsPanel';
 import AddYourOwnSheet from './components/AddYourOwnSheet';
@@ -9,6 +9,7 @@ type Tab = 'home' | 'steves-words' | 'nouns' | 'verbs' | 'adjectives' | 'adverbs
 
 function App() {
   const [activeTab, setActiveTab] = useState<Tab>('home');
+  const [menuOpen, setMenuOpen] = useState(false);
 
   const tabs = [
     { id: 'home', label: 'Home', icon: Home },
@@ -33,24 +34,71 @@ function App() {
           <p className="text-gray-600">Master German with flashcards</p>
         </header>
 
-        <nav className="mb-8">
-          <div className="flex flex-wrap justify-center gap-2">
-            {tabs.map(({ id, label, icon: Icon }) => (
-              <button
-                key={id}
-                onClick={() => setActiveTab(id as Tab)}
-                className={`flex items-center gap-2 px-4 py-2 rounded-lg font-medium transition-all duration-200 ${
-                  activeTab === id
-                    ? 'bg-blue-600 text-white shadow-lg'
-                    : 'bg-white text-gray-700 hover:bg-gray-50 shadow-sm'
-                }`}
-              >
-                <Icon size={18} />
-                {label}
-              </button>
-            ))}
+        {/* Hamburger Menu - Only show on non-home pages */}
+        {activeTab !== 'home' && (
+          <div className="mb-4 relative">
+            <button
+              onClick={() => setMenuOpen(!menuOpen)}
+              className="fixed top-4 right-4 z-50 p-3 bg-blue-600 text-white rounded-lg shadow-lg hover:bg-blue-700 transition-colors"
+              aria-label="Menu"
+            >
+              {menuOpen ? <X size={24} /> : <Menu size={24} />}
+            </button>
+            
+            {menuOpen && (
+              <>
+                <div 
+                  className="fixed inset-0 bg-black bg-opacity-50 z-40"
+                  onClick={() => setMenuOpen(false)}
+                ></div>
+                <div className="fixed top-16 right-4 z-50 bg-white rounded-lg shadow-2xl p-4 min-w-[250px] max-h-[80vh] overflow-y-auto">
+                  <h3 className="font-semibold text-gray-900 mb-3 px-2">Navigation</h3>
+                  <div className="space-y-1">
+                    {tabs.map(({ id, label, icon: Icon }) => (
+                      <button
+                        key={id}
+                        onClick={() => {
+                          setActiveTab(id as Tab);
+                          setMenuOpen(false);
+                        }}
+                        className={`w-full flex items-center gap-3 px-4 py-2 rounded-lg font-medium transition-all duration-200 ${
+                          activeTab === id
+                            ? 'bg-blue-600 text-white'
+                            : 'text-gray-700 hover:bg-gray-100'
+                        }`}
+                      >
+                        <Icon size={18} />
+                        {label}
+                      </button>
+                    ))}
+                  </div>
+                </div>
+              </>
+            )}
           </div>
-        </nav>
+        )}
+
+        {/* Full Navigation - Only show on home page */}
+        {activeTab === 'home' && (
+          <nav className="mb-8">
+            <div className="flex flex-wrap justify-center gap-2">
+              {tabs.map(({ id, label, icon: Icon }) => (
+                <button
+                  key={id}
+                  onClick={() => setActiveTab(id as Tab)}
+                  className={`flex items-center gap-2 px-4 py-2 rounded-lg font-medium transition-all duration-200 ${
+                    activeTab === id
+                      ? 'bg-blue-600 text-white shadow-lg'
+                      : 'bg-white text-gray-700 hover:bg-gray-50 shadow-sm'
+                  }`}
+                >
+                  <Icon size={18} />
+                  {label}
+                </button>
+              ))}
+            </div>
+          </nav>
+        )}
 
         <main className="max-w-4xl mx-auto">
           {activeTab === 'home' && (

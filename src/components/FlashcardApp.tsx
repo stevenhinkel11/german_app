@@ -924,6 +924,14 @@ const FlashcardApp: React.FC<FlashcardAppProps> = ({
             if (currentIndex > 0) {
               setCurrentIndex(currentIndex - 1);
               setShowAnswer(false);
+              // Reset article visibility for Articles mode when going to previous card
+              if (isArticlesMode) {
+                setShowArticle(false);
+              }
+              // Reset plural visibility for Plural Nouns mode when going to previous card
+              if (isPluralNounsMode) {
+                setShowPlural(false);
+              }
             }
           }}
           disabled={currentIndex === 0}

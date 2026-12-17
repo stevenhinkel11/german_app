@@ -23,6 +23,7 @@ interface FlashcardAppProps {
   deckName?: string;
   isArticlesMode?: boolean;
   isPluralNounsMode?: boolean;
+  staticCards?: Flashcard[]; // built-in deck: bypasses Google Sheets / saved copies / imports
 }
 
 const FlashcardApp: React.FC<FlashcardAppProps> = ({ 
@@ -31,7 +32,8 @@ const FlashcardApp: React.FC<FlashcardAppProps> = ({
   sheetTab,
   deckName: initialDeckName,
   isArticlesMode = false,
-  isPluralNounsMode = false
+  isPluralNounsMode = false,
+  staticCards
 }) => {
   const [flashcards, setFlashcards] = useState<Flashcard[]>([]);
   const [currentIndex, setCurrentIndex] = useState(0);
@@ -91,6 +93,13 @@ const FlashcardApp: React.FC<FlashcardAppProps> = ({
     const savedDeckName = localStorage.getItem(`deck-name-${deckId}`);
     if (savedDeckName) {
       setDeckName(savedDeckName);
+    }
+
+    // Built-in static deck: always use the bundled list (keeps progress, ignores stale saved copies)
+    if (staticCards && staticCards.length > 0) {
+      setFlashcards(staticCards);
+      generateDailySet(staticCards);
+      return;
     }
 
     // Try to load saved flashcards first, otherwise auto-load your deck
@@ -285,6 +294,14 @@ const FlashcardApp: React.FC<FlashcardAppProps> = ({
   };
 
   const loadFromGoogleSheets = async () => {
+    if (staticCards && staticCards.length > 0) {
+      // Static deck: "reload" just rebuilds today's set from the bundled list
+      const today = new Date().toDateString();
+      localStorage.removeItem(`daily-set-${deckId}-${today}`);
+      setFlashcards(staticCards);
+      generateDailySet(staticCards);
+      return;
+    }
     if (!googleSheetUrl) return;
 
     setIsLoading(true);
@@ -788,7 +805,7 @@ const FlashcardApp: React.FC<FlashcardAppProps> = ({
             </a>
           </div>
         )}
-        {!initialGoogleSheetUrl && (
+        {!initialGoogleSheetUrl && !staticCards && (
           <>
             <div className="mb-4">
               <label className="block text-sm font-medium mb-2">Deck Name</label>
@@ -846,7 +863,7 @@ const FlashcardApp: React.FC<FlashcardAppProps> = ({
           >
             {isLoading ? 'Loading...' : '🔄 Reload Your Deck'}
           </button>
-          {!initialGoogleSheetUrl && (
+          {!initialGoogleSheetUrl && !staticCards && (
             <button
               onClick={() => setShowImportOptions(!showImportOptions)}
               className="btn-secondary"
@@ -877,7 +894,7 @@ const FlashcardApp: React.FC<FlashcardAppProps> = ({
         </div>
 
         {/* Import Options - Only show for custom decks (not pre-configured ones) */}
-        {showImportOptions && !initialGoogleSheetUrl && (
+        {showImportOptions && !initialGoogleSheetUrl && !staticCards && (
           <div className="mt-6 p-4 border border-gray-200 rounded-lg bg-gray-50">
             <h3 className="font-semibold mb-4">Import New Vocabulary List</h3>
             

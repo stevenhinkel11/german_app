@@ -4,8 +4,9 @@ import FlashcardApp from './components/FlashcardApp';
 import SettingsPanel from './components/SettingsPanel';
 import AddYourOwnSheet from './components/AddYourOwnSheet';
 import HomePage from './components/HomePage';
+import { steveDuoWords } from './data/steveDuoWords';
 
-type Tab = 'home' | 'steves-words' | 'nouns' | 'verbs' | 'adjectives' | 'adverbs' | 'articles' | 'plural-nouns' | 'add-your-own' | 'settings';
+type Tab = 'home' | 'steves-words' | 'steves-duo-words' | 'nouns' | 'verbs' | 'adjectives' | 'adverbs' | 'articles' | 'plural-nouns' | 'add-your-own' | 'settings';
 
 function App() {
   const [activeTab, setActiveTab] = useState<Tab>('home');
@@ -14,6 +15,7 @@ function App() {
   const tabs = [
     { id: 'home', label: 'Home', icon: Home },
     { id: 'steves-words', label: "Steve's Words", icon: BookOpen },
+    { id: 'steves-duo-words', label: "Steve's Duo Words", icon: BookOpen },
     { id: 'nouns', label: 'Nouns', icon: BookOpen },
     { id: 'verbs', label: 'Verbs', icon: BookOpen },
     { id: 'adjectives', label: 'Adjectives', icon: BookOpen },
@@ -109,6 +111,13 @@ function App() {
               deckId="steves-words" 
               googleSheetUrl="https://docs.google.com/spreadsheets/d/e/2PACX-1vRa3k9eFOlMbkJEE4SZqhFvaqtbAzR3-ecP8tBrvXJINQmr4XfWYkzZkBGvbMINOpjCi7JqU75NRNrA/pubhtml"
               deckName="Steve's Words"
+            />
+          )}
+          {activeTab === 'steves-duo-words' && (
+            <FlashcardApp
+              deckId="steves-duo-words"
+              deckName="Steve's Duo Words"
+              staticCards={steveDuoWords}
             />
           )}
           {activeTab === 'nouns' && (

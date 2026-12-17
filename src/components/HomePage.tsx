@@ -7,6 +7,7 @@ interface HomePageProps {
 const HomePage: React.FC<HomePageProps> = ({ onNavigate }) => {
   const decks = [
     { id: 'steves-words', label: "Steve's Words", icon: BookOpen, description: 'Your personal vocabulary list' },
+    { id: 'steves-duo-words', label: "Steve's Duo Words", icon: BookOpen, description: '5,800 words from Duolingo, with articles' },
     { id: 'nouns', label: 'Nouns', icon: BookOpen, description: 'Practice German nouns' },
     { id: 'verbs', label: 'Verbs', icon: BookOpen, description: 'Learn German verbs' },
     { id: 'adjectives', label: 'Adjectives', icon: BookOpen, description: 'Master German adjectives' },
